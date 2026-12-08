@@ -29,9 +29,9 @@ void ppg_nlms_init(PPG_NLMS *st)
 {
     memset(st, 0, sizeof(*st));
     for (int k = 0; k < NLMS_K; k++) {
-        st->acc_var[k] = 1.0f;
+        st->acc_var[k] = NLMS_ACC_VAR_FLOOR;
     }
-    st->pw_avg = 1.0f;
+    st->pw_avg = NLMS_PW_FLOOR;
 }
 
 float ppg_nlms_step(PPG_NLMS *st, float ir_raw, int16_t ax, int16_t ay, int16_t az, float *d_out)
@@ -58,7 +58,7 @@ float ppg_nlms_step(PPG_NLMS *st, float ir_raw, int16_t ax, int16_t ay, int16_t 
     for (int k = 0; k < NLMS_K; k++) {
         float ak = biquad_bp_step(&st->bp_acc[k], raw_acc[k]);
         st->acc_var[k] = 0.995f * st->acc_var[k] + 0.005f * (ak * ak);
-        float ak_norm = ak / sqrtf(st->acc_var[k] + 1e-6f);
+        float ak_norm = ak / sqrtf(st->acc_var[k] + NLMS_ACC_VAR_FLOOR);
 
         for (int m = NLMS_TAPS - 1; m > 0; m--) {
             st->buf[k][m] = st->buf[k][m - 1];
@@ -80,9 +80,9 @@ float ppg_nlms_step(PPG_NLMS *st, float ir_raw, int16_t ax, int16_t ay, int16_t 
     }
 
     float e = d - y;
-    float step = NLMS_MU * e / (NLMS_EPS_REL * st->pw_avg + pw + 1e-6f);
+    float step = NLMS_MU * e / (NLMS_EPS_REL * st->pw_avg + pw + NLMS_PW_FLOOR);
     for (int i = 0; i < NLMS_W_LEN; i++) {
-        st->w[i] += step * u[i];
+        st->w[i] = NLMS_LEAK * st->w[i] + step * u[i];
     }
 
     /* 4. Uoc luong HR don gian tu dinh cuc bo tren e (sau 10s khoi dong) */

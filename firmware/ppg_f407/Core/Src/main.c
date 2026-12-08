@@ -276,7 +276,9 @@ static void max30102_poll_and_print(void)
         if (g_state != STATE_MEASURING) continue;
 
         g_ppg_nlms = ppg_nlms_step(&g_nlms, (float)ir, g_ax, g_ay, g_az, &g_ppg_bp);
-        if (sqi_push_sample(&g_sqi, (float)ir, g_ppg_bp, g_ppg_nlms, g_ax, g_ay, g_az)) {
+        /* Bo qua 3 giay dau (300 mau) cho Biquad + NLMS qua giai doan qua do truoc khi cham SQI */
+        if (g_sess_samples >= 300U &&
+            sqi_push_sample(&g_sqi, (float)ir, g_ppg_bp, g_ppg_nlms, g_ax, g_ay, g_az)) {
             g_win_total++;
             if (g_nlms.hr_bpm >= 40.0f && g_nlms.hr_bpm <= 180.0f) {
                 g_hr_all_sum += g_nlms.hr_bpm;
