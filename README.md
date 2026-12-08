@@ -21,7 +21,7 @@ This project treats that as an engineering problem:
 
 1. Build a **synchronized PPG + IMU** capture chain on STM32 (I2C + UART logging).
 2. Implement **Normalized LMS (NLMS)** using 3-axis acceleration as the noise reference — first in Python, then ported to C with FPU floats.
-3. Validate HR error against **ECG-derived labels** on PPG-DaLiA (15 subjects) and stress-test the same algorithm on **self-recorded hardware data** (8 subjects × 4 contact/motion conditions).
+3. Validate HR error against **ECG-derived labels** on PPG-DaLiA (15 subjects) and stress-test the same algorithm on **self-recorded hardware data** (12 subjects × 4 contact/motion conditions).
 4. Train a **tiny SQI classifier** (7 features, ~10 s windows) so the device can say “this HR is not trustworthy” instead of always displaying a number.
 
 **Not a medical device.** Academic / research prototype only — not for diagnosis.
@@ -86,7 +86,7 @@ Insert them here:
 | **HR tracking, not raw FFT argmax** | 8 s windows / 2 s hop, lock within ±12 bpm, relock after 3 misses — reduces harmonic jumps vs ECG labels |
 | **FIFO stale-sample repair** | MAX30102 32-deep FIFO can replay old `(red, ir)` pairs; `fix_stale()` interpolates them before DSP |
 | **SQI (offline)** | 7 C-portable features, Random Forest 15×depth-4, LOSO by subject — chosen to fit a later on-chip port |
-| **Public + private data** | PPG-DaLiA (ECG HR ground truth) + 49 in-house CSVs under `data/mine/` |
+| **Public + private data** | PPG-DaLiA (ECG HR ground truth) + 70 in-house CSVs under `data/mine/` |
 
 **Firmware:** C11, STM32F4 HAL, Cortex-M4 FPU (`fpv4-sp-d16`, hard-float), CubeIDE project (`ppg_f407.ioc`).  
 **Python:** NumPy, SciPy, pandas, Matplotlib, scikit-learn, pyserial.
@@ -126,15 +126,15 @@ NLMS helps most when acceleration is informative. Selected activity windows (sam
 
 Residual PPG energy after NLMS: **~39–44%** of pre-NLMS energy on those heavy-motion files. In-house HR has **no simultaneous ECG**; `--ref` is a rest/reference bpm, so treat MAE as indicative.
 
-### SQI — LOSO (8 subjects, 1,034 windows of 10 s)
+### SQI — LOSO (12 subjects, 1,404 windows of 10 s)
 
 Labels are **protocol-based**: `dungyen` / `nhe` → Good (1); `epchat` / `manh` → Bad (0). Features: `PI%`, PPG std, IBI std, valid IBI ratio, spectral purity, acc mean g, acc max g.
 
 | Model | Accuracy | Precision | Recall | F1 |
 |---|:---:|:---:|:---:|:---:|
-| Decision Tree (depth=4) | 67.3% | 0.678 | 0.671 | 0.669 |
-| **Random Forest (15×4)** | **71.5%** | **0.715** | **0.715** | **0.715** |
-| MLP (16, 8) | 63.1% | 0.636 | 0.632 | 0.629 |
+| Decision Tree (depth=4) | 69.8% | 0.713 | 0.698 | 0.691 |
+| **Random Forest (15×4)** | **72.2%** | **0.730** | **0.722** | **0.719** |
+| MLP (16, 8) | 66.0% | 0.661 | 0.660 | 0.660 |
 
 Fill in after you re-run `train_sqi.py` if the dataset grows:
 
@@ -238,7 +238,7 @@ python3 python/filter_hr.py --csv data/mine/Du/ppg_dungyen_lan1_Du.csv --channel
 Do-An-PPG/
 ├── firmware/ppg_f407/     STM32CubeIDE, HAL, dsp_nlms.c/.h, main.c
 ├── python/                DSP, NLMS, SQI, UART logger, DaLiA tools
-├── data/mine/             In-house CSVs (8 subjects, 4 conditions)
+├── data/mine/             In-house CSVs (12 subjects, 4 conditions)
 ├── data/public/           PPG-DaLiA (gitignored)
 ├── report/                dalia_all_results.txt, sqi_features.csv
 └── picture/               Hardware photos (add before resume links)
